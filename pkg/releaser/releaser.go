@@ -195,7 +195,7 @@ func (r *Releaser) UpdateIndexFile() (bool, error) {
 				continue
 			}
 			fmt.Printf("Found %s\n", name)
-			updated, err := r.maybeAddToIndexFile(indexFile, downloadURL.String(), asset.APIURL)
+			updated, err := r.maybeAddToIndexFile(indexFile, downloadURL.String(), asset.APIURL, asset.Digest)
 			if err != nil {
 				return false, err
 			}
@@ -387,7 +387,13 @@ func (r *Releaser) getReleaseNotes(chart *chart.Chart) string {
 	return chart.Metadata.Description
 }
 
-func (r *Releaser) maybeAddToIndexFile(indexFile *repo.IndexFile, urlStr, apiURL string) (bool, error) {
+// maybeAddToIndexFile adds the chart package behind urlStr to the index.
+// assetDigest is the digest GitHub reports for the release asset
+// ("sha256:<hex>"); when set, it is used instead of the digest of the local
+// package, because the index entry points to the asset, and a local package
+// rebuilt for an existing release (e.g. with --skip-existing) need not be
+// byte-identical to it.
+func (r *Releaser) maybeAddToIndexFile(indexFile *repo.IndexFile, urlStr, apiURL, assetDigest string) (bool, error) {
 	// Decode URL-encoded characters in the filename (e.g., %2B -> +)
 	filename := filepath.Base(urlStr)
 	decodedFilename, err := url.PathUnescape(filename)
@@ -417,6 +423,10 @@ func (r *Releaser) maybeAddToIndexFile(indexFile *repo.IndexFile, urlStr, apiURL
 	hash, err := provenance.DigestFile(arch)
 	if err != nil {
 		return false, err
+	}
+	if remote, ok := strings.CutPrefix(assetDigest, "sha256:"); ok && remote != "" && remote != hash {
+		fmt.Printf("Local package %s (sha256:%s) differs from the release asset (%s); using the digest of the release asset\n", arch, hash, assetDigest)
+		hash = remote
 	}
 
 	// remove url name from url as helm's index library
