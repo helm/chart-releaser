@@ -47,7 +47,7 @@ jobs:
       - name: Install syft
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
 
-      - uses: chainguard-dev/actions/goimports@c66754a60e304cf975e46082140547262fbe76f4 # v1.8.4
+      - uses: chainguard-dev/actions/goimports@66cc166db82dbe7322a81f751e1208ec9ce7d96b # v1.8.5
 
       - name: Login to registry
         if: github.repository == 'helm/chart-releaser'
