@@ -44,6 +44,19 @@ type Asset struct {
 	Path   string
 	URL    string
 	APIURL string
+	// Digest is the digest GitHub computed for the uploaded asset,
+	// e.g. "sha256:<hex>". It is empty if GitHub did not report one.
+	Digest string
+}
+
+// releaseAsset is the subset of a GitHub release asset that GetRelease reads.
+// It is decoded directly because the GitHub client library in use does not
+// expose the asset digest.
+type releaseAsset struct {
+	Name               string `json:"name"`
+	URL                string `json:"url"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+	Digest             string `json:"digest"`
 }
 
 // Client is the client for interacting with the GitHub API
@@ -90,8 +103,14 @@ func NewClient(owner, repo, token, baseURL, uploadURL string) *Client {
 // GetRelease queries the GitHub API for a specified release object
 func (c *Client) GetRelease(ctx context.Context, tag string) (*Release, error) {
 	// Check Release whether already exists or not
-	release, _, err := c.Repositories.GetReleaseByTag(ctx, c.owner, c.repo, tag)
+	req, err := c.NewRequest("GET", fmt.Sprintf("repos/%s/%s/releases/tags/%s", c.owner, c.repo, tag), nil)
 	if err != nil {
+		return nil, err
+	}
+	var release struct {
+		Assets []releaseAsset `json:"assets"`
+	}
+	if _, err := c.Do(ctx, req, &release); err != nil {
 		return nil, err
 	}
 
@@ -99,7 +118,7 @@ func (c *Client) GetRelease(ctx context.Context, tag string) (*Release, error) {
 		Assets: []*Asset{},
 	}
 	for _, ass := range release.Assets {
-		asset := &Asset{Path: ass.GetName(), URL: ass.GetBrowserDownloadURL(), APIURL: ass.GetURL()}
+		asset := &Asset{Path: ass.Name, URL: ass.BrowserDownloadURL, APIURL: ass.URL, Digest: ass.Digest}
 		result.Assets = append(result.Assets, asset)
 	}
 	return result, nil

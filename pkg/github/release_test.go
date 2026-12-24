@@ -166,8 +166,9 @@ func TestClient_CreateRelease_DraftThenPublish(t *testing.T) {
 }
 
 func TestClient_GetReleaseAssetURLs(t *testing.T) {
-	for _, tt := range []struct{ name, body, browserURL, apiURL string }{
+	for _, tt := range []struct{ name, body, browserURL, apiURL, digest string }{
 		{name: "both URLs", body: `{"assets":[{"name":"chart.tgz","browser_download_url":"https://github.com/owner/repo/releases/download/v1/chart.tgz","url":"https://api.github.com/repos/owner/repo/releases/assets/42"}]}`, browserURL: "https://github.com/owner/repo/releases/download/v1/chart.tgz", apiURL: "https://api.github.com/repos/owner/repo/releases/assets/42"},
+		{name: "digest", body: `{"assets":[{"name":"chart.tgz","digest":"sha256:0e6122cf06b5d8521c39572cc001463e67f15266ecb195f79317290c606c6d16"}]}`, digest: "sha256:0e6122cf06b5d8521c39572cc001463e67f15266ecb195f79317290c606c6d16"},
 		{name: "omitted optional fields", body: `{"assets":[{}]}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -181,6 +182,7 @@ func TestClient_GetReleaseAssetURLs(t *testing.T) {
 			require.Len(t, release.Assets, 1)
 			assert.Equal(t, tt.browserURL, release.Assets[0].URL)
 			assert.Equal(t, tt.apiURL, release.Assets[0].APIURL)
+			assert.Equal(t, tt.digest, release.Assets[0].Digest)
 		})
 	}
 }
