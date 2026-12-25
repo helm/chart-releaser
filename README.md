@@ -248,7 +248,7 @@ only covers the index commit; chart package commits made by
 
 ```console
 $ cr index --help
-Update a Helm chart repository index.yaml file based on a the
+Update a Helm chart repository index.yaml file based on the
 given GitHub repository's releases.
 
 Usage:
