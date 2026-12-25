@@ -67,13 +67,13 @@ func (g *Git) Add(workingDir string, args ...string) error {
 	return runCommand(workingDir, command)
 }
 
-// Commit runs 'git commit' with the given message. the commit is signed off.
+// Commit runs 'git commit' with the given message. The commit is signed off.
 func (g *Git) Commit(workingDir string, message string) error {
 	command := exec.Command("git", "commit", "--message", message, "--signoff")
 	return runCommand(workingDir, command)
 }
 
-// UpdateBranch runs 'git pull' with the given args.
+// Pull runs 'git pull' with the given args.
 func (g *Git) Pull(workingDir string, args ...string) error {
 	pullArgs := make([]string, 0, 1+len(args))
 	pullArgs = append(pullArgs, "pull")
