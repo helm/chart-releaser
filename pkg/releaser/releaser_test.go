@@ -591,6 +591,27 @@ func TestReleaser_CreateReleases(t *testing.T) {
 			error: false,
 		},
 		{
+			name:        "valid-package-with-index-without-push",
+			packagePath: "testdata/release-packages",
+			chart:       "test-chart",
+			version:     "0.1.0",
+			commit:      "5e239bd19fbefb9eb0181ecf0c7ef73b8fe2753c",
+			latest:      "true",
+			preRelease:  false,
+			Releaser: &Releaser{
+				config: &config.Options{
+					PackagePath:       "testdata/release-packages",
+					Commit:            "5e239bd19fbefb9eb0181ecf0c7ef73b8fe2753c",
+					PackagesWithIndex: true,
+					Remote:            "origin",
+					PagesBranch:       "gh-pages",
+					Token:             "test-token",
+					MakeReleaseLatest: true,
+				},
+			},
+			error: false,
+		},
+		{
 			name:        "valid-package-with-pre-release",
 			packagePath: "testdata/release-packages",
 			chart:       "test-chart",
@@ -644,15 +665,18 @@ func TestReleaser_CreateReleases(t *testing.T) {
 				assert.Equal(t, tt.latest, fakeGitHub.release.MakeLatest)
 				assert.Equal(t, tt.preRelease, fakeGitHub.release.PreRelease)
 				assert.Equal(t, tt.Releaser.config.Commit, fakeGitHub.release.Commit)
-				if !tt.Releaser.config.PackagesWithIndex {
+				switch {
+				case !tt.Releaser.config.PackagesWithIndex:
 					fakeGit.AssertNumberOfCalls(t, "AddWorktree", 0)
 					fakeGit.AssertNumberOfCalls(t, "RemoveWorktree", 0)
 					fakeGit.AssertNumberOfCalls(t, "Add", 0)
 					fakeGit.AssertNumberOfCalls(t, "Commit", 0)
 					fakeGit.AssertNumberOfCalls(t, "Push", 0)
 					fakeGit.AssertNumberOfCalls(t, "Pull", 0)
-				} else {
+				case tt.Releaser.config.Push || tt.Releaser.config.PR:
 					fakeGit.AssertCalled(t, "Pull", mock.Anything, []string{"--ff-only", pushURL, tt.Releaser.config.PagesBranch})
+				default:
+					fakeGit.AssertNumberOfCalls(t, "Pull", 0)
 				}
 				fakeGitHub.AssertNumberOfCalls(t, "CreateRelease", 1)
 			}
