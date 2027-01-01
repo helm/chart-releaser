@@ -131,11 +131,19 @@ func chartExists(client *registry.Client, remote, chartPackage string) (bool, er
 	return true, nil
 }
 
+// registryHost returns the host, including any port, of an oci:// registry URL.
+func registryHost(registryURL string) string {
+	host, _, _ := strings.Cut(strings.TrimPrefix(registryURL, ociScheme), "/")
+	return host
+}
+
+// newRegistryClient returns a client that offers the configured credentials
+// only to the host in RegistryURL. Other hosts use the credentials store.
 func newRegistryClient(cfg *config.Options) (*registry.Client, error) {
 	opts := []registry.ClientOption{
 		registry.ClientOptEnableCache(true),
 		registry.ClientOptWriter(io.Discard),
-		registry.ClientOptBasicAuthAllHosts(cfg.Username, cfg.Password),
+		registry.ClientOptBasicAuthForHost(registryHost(cfg.RegistryURL), cfg.Username, cfg.Password),
 	}
 
 	useTLS := cfg.CertFile != "" || cfg.KeyFile != "" || cfg.CAFile != "" || cfg.InsecureSkipTLSVerify
