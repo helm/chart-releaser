@@ -135,7 +135,7 @@ func newRegistryClient(cfg *config.Options) (*registry.Client, error) {
 	opts := []registry.ClientOption{
 		registry.ClientOptEnableCache(true),
 		registry.ClientOptWriter(io.Discard),
-		registry.ClientOptBasicAuth(cfg.Username, cfg.Password),
+		registry.ClientOptBasicAuthAllHosts(cfg.Username, cfg.Password),
 	}
 
 	useTLS := cfg.CertFile != "" || cfg.KeyFile != "" || cfg.CAFile != "" || cfg.InsecureSkipTLSVerify
