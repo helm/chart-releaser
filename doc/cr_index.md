@@ -5,7 +5,7 @@ Update Helm repo index.yaml for the given GitHub repo
 ### Synopsis
 
 
-Update a Helm chart repository index.yaml file based on a the
+Update a Helm chart repository index.yaml file based on the
 given GitHub repository's releases.
 	
 
