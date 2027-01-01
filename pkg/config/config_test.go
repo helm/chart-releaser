@@ -24,6 +24,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestLoadConfigurationRejectsMalformedDefaultConfig(t *testing.T) {
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.WriteFile("cr.yaml", []byte("owner: [\n"), 0o600))
+
+	cmd := &cobra.Command{Use: "index"}
+	cmd.Flags().String("owner", "", "")
+	_, err := LoadConfiguration("", cmd, nil)
+	require.ErrorContains(t, err, "error loading config file")
+}
+
 func TestLoadConfigurationPreRelease(t *testing.T) {
 	tests := []struct {
 		name       string

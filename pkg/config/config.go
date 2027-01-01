@@ -106,8 +106,8 @@ func LoadConfiguration(cfgFile string, cmd *cobra.Command, requiredFlags []strin
 	}
 
 	if err := v.ReadInConfig(); err != nil {
-		if cfgFile != "" {
-			// Only error out for specified config file. Ignore for default locations.
+		var notFound viper.ConfigFileNotFoundError
+		if cfgFile != "" || !errors.As(err, &notFound) {
 			return nil, fmt.Errorf("error loading config file: %w", err)
 		}
 	} else {
