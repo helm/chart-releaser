@@ -182,6 +182,8 @@ Credentials are read from the `--username`/`--password` flags (also
 credentials store (`~/.docker/config.json`, populated by `helm registry login`
 or `docker login`) is used.
 
+Credentials from the flags are sent only to the registry in `--registry-url`.
+
 ```console
 $ cr push --help
 Push Helm chart packages to an OCI registry.
