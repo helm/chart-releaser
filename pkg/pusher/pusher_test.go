@@ -154,6 +154,67 @@ func TestChartExistsTransportError(t *testing.T) {
 	assert.ErrorIs(t, err, wantErr)
 }
 
+func TestRegistryHost(t *testing.T) {
+	for registryURL, want := range map[string]string{
+		"oci://ghcr.io/org/charts":             "ghcr.io",
+		"oci://registry.example:5000/charts/":  "registry.example:5000",
+		"oci://registry.example":               "registry.example",
+		"oci://127.0.0.1:5000/a/deeper/prefix": "127.0.0.1:5000",
+	} {
+		assert.Equal(t, want, registryHost(registryURL), registryURL)
+	}
+}
+
+func TestNewRegistryClient_ScopesCredentials(t *testing.T) {
+	t.Setenv("HELM_CONFIG_HOME", t.TempDir())
+	t.Setenv("DOCKER_CONFIG", t.TempDir())
+	chartPackage := packageTestChart(t, t.TempDir())
+
+	for _, tt := range []struct {
+		name       string
+		configured func(serverHost string) string
+		wantAuth   bool
+	}{
+		{"configured registry", func(serverHost string) string { return serverHost }, true},
+		{"another registry", func(string) string { return "registry.example" }, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotAuth atomic.Bool
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				username, password, ok := r.BasicAuth()
+				if !ok {
+					w.Header().Set("WWW-Authenticate", `Basic realm="test"`)
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				gotAuth.Store(true)
+				assert.Equal(t, "user", username)
+				assert.Equal(t, "pass", password)
+				w.WriteHeader(http.StatusNotFound)
+			}))
+			defer server.Close()
+			serverHost := strings.TrimPrefix(server.URL, "http://")
+
+			client, err := newRegistryClient(&config.Options{
+				RegistryURL: ociScheme + tt.configured(serverHost) + "/charts",
+				Username:    "user",
+				Password:    "pass",
+				PlainHTTP:   true,
+			})
+			require.NoError(t, err)
+
+			exists, err := chartExists(client, ociScheme+serverHost+"/charts", chartPackage)
+			assert.False(t, exists)
+			assert.Equal(t, tt.wantAuth, gotAuth.Load())
+			if tt.wantAuth {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+		})
+	}
+}
+
 type registryErrorTransport struct {
 	err error
 }
