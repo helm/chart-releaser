@@ -455,22 +455,34 @@ func TestReleaser_maybeAddToIndexFile(t *testing.T) {
 }
 
 func TestReleaser_maybeAddToIndexFileAssetDigest(t *testing.T) {
-	r := &Releaser{config: &config.Options{PackagePath: "testdata/release-packages"}}
 	url := "https://myrepo/charts/test-chart-0.1.0.tgz"
+	apiURL := "https://api.github.com/repos/owner/repo/releases/assets/123"
 	localDigest, err := provenance.DigestFile("testdata/release-packages/test-chart-0.1.0.tgz")
 	require.NoError(t, err)
 	remoteDigest := strings.Repeat("a", 64)
 
-	for _, tt := range []struct{ name, assetDigest, want string }{
+	for _, tt := range []struct {
+		name, assetDigest, want           string
+		packagesWithIndex, useAPIAssetURL bool
+	}{
 		{name: "no asset digest", assetDigest: "", want: localDigest},
 		{name: "matching asset digest", assetDigest: "sha256:" + localDigest, want: localDigest},
 		// e.g. the package was rebuilt for a release that already exists
 		{name: "differing asset digest", assetDigest: "sha256:" + remoteDigest, want: remoteDigest},
 		{name: "unsupported algorithm", assetDigest: "sha512:" + remoteDigest, want: localDigest},
+		// the entry points to the same release asset, via the API URL
+		{name: "differing asset digest with API asset URL", assetDigest: "sha256:" + remoteDigest, useAPIAssetURL: true, want: remoteDigest},
+		// the entry points to the package committed to the pages branch
+		{name: "differing asset digest with packages in index", assetDigest: "sha256:" + remoteDigest, packagesWithIndex: true, want: localDigest},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			r := &Releaser{config: &config.Options{
+				PackagePath:       "testdata/release-packages",
+				PackagesWithIndex: tt.packagesWithIndex,
+				UseAPIAssetURL:    tt.useAPIAssetURL,
+			}}
 			indexFile := repo.NewIndexFile()
-			updated, err := r.maybeAddToIndexFile(indexFile, url, "", tt.assetDigest)
+			updated, err := r.maybeAddToIndexFile(indexFile, url, apiURL, tt.assetDigest)
 			require.NoError(t, err)
 			assert.True(t, updated)
 			entry, err := indexFile.Get("test-chart", "0.1.0")
