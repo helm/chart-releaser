@@ -428,7 +428,7 @@ func TestReleaser_maybeAddToIndexFile(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			indexFile := repo.NewIndexFile()
 			url := fmt.Sprintf("https://myrepo/charts/%s-%s.tgz", tt.chart, tt.version)
-			updated, err := tt.releaser.maybeAddToIndexFile(indexFile, url, "")
+			updated, err := tt.releaser.maybeAddToIndexFile(indexFile, url, "", "")
 			if tt.error {
 				assert.Error(t, err)
 				assert.False(t, updated)
@@ -447,9 +447,47 @@ func TestReleaser_maybeAddToIndexFile(t *testing.T) {
 			}
 
 			// Second time around is a no-op.
-			updated, err = tt.releaser.maybeAddToIndexFile(indexFile, url, "")
+			updated, err = tt.releaser.maybeAddToIndexFile(indexFile, url, "", "")
 			assert.NoError(t, err)
 			assert.False(t, updated)
+		})
+	}
+}
+
+func TestReleaser_maybeAddToIndexFileAssetDigest(t *testing.T) {
+	url := "https://myrepo/charts/test-chart-0.1.0.tgz"
+	apiURL := "https://api.github.com/repos/owner/repo/releases/assets/123"
+	localDigest, err := provenance.DigestFile("testdata/release-packages/test-chart-0.1.0.tgz")
+	require.NoError(t, err)
+	remoteDigest := strings.Repeat("a", 64)
+
+	for _, tt := range []struct {
+		name, assetDigest, want           string
+		packagesWithIndex, useAPIAssetURL bool
+	}{
+		{name: "no asset digest", assetDigest: "", want: localDigest},
+		{name: "matching asset digest", assetDigest: "sha256:" + localDigest, want: localDigest},
+		// e.g. the package was rebuilt for a release that already exists
+		{name: "differing asset digest", assetDigest: "sha256:" + remoteDigest, want: remoteDigest},
+		{name: "unsupported algorithm", assetDigest: "sha512:" + remoteDigest, want: localDigest},
+		// the entry points to the same release asset, via the API URL
+		{name: "differing asset digest with API asset URL", assetDigest: "sha256:" + remoteDigest, useAPIAssetURL: true, want: remoteDigest},
+		// the entry points to the package committed to the pages branch
+		{name: "differing asset digest with packages in index", assetDigest: "sha256:" + remoteDigest, packagesWithIndex: true, want: localDigest},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := &Releaser{config: &config.Options{
+				PackagePath:       "testdata/release-packages",
+				PackagesWithIndex: tt.packagesWithIndex,
+				UseAPIAssetURL:    tt.useAPIAssetURL,
+			}}
+			indexFile := repo.NewIndexFile()
+			updated, err := r.maybeAddToIndexFile(indexFile, url, apiURL, tt.assetDigest)
+			require.NoError(t, err)
+			assert.True(t, updated)
+			entry, err := indexFile.Get("test-chart", "0.1.0")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, entry.Digest)
 		})
 	}
 }
@@ -480,7 +518,7 @@ func TestReleaser_maybeAddToIndexFileBuildMetadata(t *testing.T) {
 			}
 			r := &Releaser{config: &config.Options{PackagePath: tt.packagePath}}
 			downloadURL := "https://myrepo/charts/test-chart-" + strings.ReplaceAll(tt.version, "+", "%2B") + ".tgz"
-			updated, err := r.maybeAddToIndexFile(indexFile, downloadURL, "")
+			updated, err := r.maybeAddToIndexFile(indexFile, downloadURL, "", "")
 			require.NoError(t, err)
 			require.Equal(t, tt.wantUpdated, updated)
 
@@ -494,7 +532,7 @@ func TestReleaser_maybeAddToIndexFileBuildMetadata(t *testing.T) {
 			}
 			assert.ElementsMatch(t, wantVersions, versions)
 
-			updated, err = r.maybeAddToIndexFile(indexFile, downloadURL, "")
+			updated, err = r.maybeAddToIndexFile(indexFile, downloadURL, "", "")
 			require.NoError(t, err)
 			assert.False(t, updated, "an exact version already present must not be added again")
 			assert.Len(t, indexFile.Entries["test-chart"], len(wantVersions))
